@@ -47,7 +47,7 @@ export default function HomeScreen() {
     return (
       <TouchableOpacity 
         style={styles.card}
-        onPress={() => router.push(`/pet/${item.id}`)}
+        onPress={() => router.push(`pet/${item.id}`)}
       >
         <Image source={{ uri: item.photo_url }} style={styles.image} />
         <View style={styles.info}>

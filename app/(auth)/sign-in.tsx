@@ -25,14 +25,27 @@ export default function SignIn() {
 
   async function signUp() {
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
     });
 
     if (error) {
       Alert.alert('Error', error.message);
-    } else {
+    } else if (data.user) {
+      // Create user profile in users table
+      const { error: profileError } = await supabase
+        .from('users')
+        .insert({
+          id: data.user.id,
+          email: data.user.email,
+        });
+
+      if (profileError) {
+        console.log('Profile creation error:', profileError);
+        // Don't block signup if profile fails - they can still use the app
+      }
+
       Alert.alert('Success', 'Check your email to confirm your account!');
     }
     setLoading(false);

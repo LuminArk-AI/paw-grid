@@ -35,6 +35,37 @@ export default function ReportScreen() {
     }
   }
 
+  async function notifyNearbyUsers(petName: string, petType: string, reportId: string, userLocation: any) {
+    // Query users within 1 mile (1609 meters)
+    const { data: nearbyUsers } = await supabase.rpc('get_nearby_users', {
+      user_lat: userLocation.coords.latitude,
+      user_lng: userLocation.coords.longitude,
+      radius_meters: 1609,
+    });
+
+    if (nearbyUsers) {
+      // Send push notification to each nearby user
+      for (const user of nearbyUsers) {
+        if (user.push_token) {
+          await fetch('https://exp.host/--/api/v2/push/send', {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              to: user.push_token,
+              sound: 'default',
+              title: `Missing ${petType}: ${petName}`,
+              body: 'A pet has gone missing near you. Tap to help!',
+              data: { reportId },
+            }),
+          });
+        }
+      }
+    }
+  }
+
   async function submitReport() {
     if (!petName || !photoUri) {
       Alert.alert('Error', 'Please provide pet name and photo');
@@ -80,7 +111,7 @@ export default function ReportScreen() {
       console.log('6. Public URL:', publicUrl);
       console.log('7. Inserting report...');
 
-      const { error: insertError } = await supabase
+      const { data, error: insertError } = await supabase
         .from('missing_reports')
         .insert({
           user_id: user.id,
@@ -90,10 +121,16 @@ export default function ReportScreen() {
           description,
           photo_url: publicUrl,
           last_seen_time: new Date().toISOString(),
-        });
+        })
+        .select();
 
       console.log('8. Insert error:', insertError);
       if (insertError) throw insertError;
+
+      // Notify nearby users
+      if (data && data[0]) {
+        await notifyNearbyUsers(petName, petType, data[0].id, location);
+      }
 
       console.log('9. Success!');
       Alert.alert('Success', 'Missing pet report created!');
